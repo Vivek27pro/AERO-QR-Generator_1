@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AeroQR — Premium QR Code Generator</title>
+  <meta name="description" content="Generate beautiful, customizable, developer-friendly QR codes with logo overlay, custom colors, and REST API support.">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+  <header>
+    <div class="logo-container">
+      <div class="logo-icon">Q</div>
+      <div>
+        <h1>AeroQR</h1>
+        <span class="badge">Production-Ready v1.0</span>
+      </div>
+    </div>
+    <div style="font-size: 0.9rem; color: var(--text-secondary);">
+      Node.js QR Code Suite
+    </div>
+  </header>
+
+  <main>
+    <!-- Left: Configurations Card -->
+    <div class="card">
+      <div class="tab-nav">
+        <button class="tab-btn active" id="tab-single" onclick="switchTab('single')">Single Generator</button>
+        <button class="tab-btn" id="tab-batch" onclick="switchTab('batch')">Batch Generator</button>
+      </div>
+
+      <!-- Single QR Form -->
+      <form id="qr-form" onsubmit="generateSingleQR(event)">
+        <div class="form-group" id="input-group-single">
+          <label for="text-input">QR Content (Text or URL)</label>
+          <textarea id="text-input" placeholder="Enter link or text here (e.g. https://google.com)..." required>https://google.com</textarea>
+        </div>
+
+        <div class="form-group" id="input-group-batch" style="display: none;">
+          <label for="batch-input">Batch Content (One entry per line)</label>
+          <textarea id="batch-input" placeholder="https://google.com&#10;https://github.com&#10;Hello World"></textarea>
+        </div>
+
+        <!-- Custom Styling Configuration Grid -->
+        <div class="settings-grid">
+          <div class="form-group">
+            <label for="format-select">Format</label>
+            <select id="format-select" onchange="handleFormatChange()">
+              <option value="png" selected>PNG (Lossless Image)</option>
+              <option value="svg">SVG (Scalable Vector)</option>
+              <option value="jpeg">JPEG (Compressed)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="ecc-select">Error Correction (ECC)</label>
+            <select id="ecc-select">
+              <option value="L">L (7% Recovery)</option>
+              <option value="M" selected>M (15% Recovery)</option>
+              <option value="Q">Q (25% Recovery)</option>
+              <option value="H">H (30% Recovery - Recommended with logo)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="width-input">Width (px)</label>
+            <input type="text" id="width-input" value="350">
+          </div>
+
+          <div class="form-group">
+            <label for="margin-input">Margin (Quiet Zone)</label>
+            <input type="text" id="margin-input" value="4">
+          </div>
+        </div>
+
+        <!-- Color Styling Row -->
+        <div class="form-group">
+          <label>Colors</label>
+          <div class="color-pickers">
+            <div class="color-input-wrapper">
+              <input type="color" id="color-dark" value="#000000">
+              <span>Dark Block</span>
+            </div>
+            <div class="color-input-wrapper">
+              <input type="color" id="color-light" value="#ffffff">
+              <span>Background</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- SVG Logo Upload Row (Visible/Active for all modes, overlaid in canvas/SVG) -->
+        <div class="form-group" id="logo-section">
+          <label>Embed Logo Icon</label>
+          <div class="file-upload-area" id="drop-zone">
+            <span class="file-upload-icon">🖼️</span>
+            <span class="file-upload-text">Drag logo here or <strong>browse file</strong></span>
+            <span class="file-upload-name" id="file-name-label"></span>
+            <input type="file" id="logo-file" accept="image/*" onchange="handleLogoUpload(event)">
+          </div>
+          <div class="settings-grid" style="margin-top: 14px; display: none;" id="logo-settings">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="logo-size">Logo Size: <span id="logo-size-val">20%</span></label>
+              <input type="range" id="logo-size" min="10" max="30" value="20" style="width: 100%;" oninput="document.getElementById('logo-size-val').innerText = this.value + '%'">
+            </div>
+            <div class="form-group" style="margin-bottom: 0; align-self: end;">
+              <button type="button" class="btn btn-secondary" onclick="removeLogo()" style="margin: 0; padding: 10px;">Remove Logo</button>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary" id="submit-btn">
+          <span>Generate QR Code</span>
+          <div class="spinner" id="btn-spinner"></div>
+        </button>
+      </form>
+    </div>
+
+    <!-- Right: Preview Pane & REST Helper -->
+    <div class="card" style="display: flex; flex-direction: column;">
+      <h2>🔍 Live Output</h2>
+      <div class="preview-pane">
+        <!-- QR Output Area -->
+        <div class="preview-container" id="preview-box">
+          <div class="preview-placeholder" id="placeholder-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1"/>
+              <rect x="14" y="3" width="7" height="7" rx="1"/>
+              <rect x="14" y="14" width="7" height="7" rx="1"/>
+              <rect x="3" y="14" width="7" height="7" rx="1"/>
+              <path d="M7 17h.01M17 7h.01M7 7h.01"/>
+            </svg>
+            <p>Enter text and customize to generate your QR Code preview</p>
+          </div>
+          <img id="qr-preview-img" style="display: none;" alt="QR Code Preview">
+        </div>
+
+        <!-- Download Buttons -->
+        <div style="width: 100%;" id="download-actions" style="display: none;">
+          <button class="btn btn-primary" onclick="downloadQRCode()" id="dl-btn" disabled>
+            📥 Download Image
+          </button>
+          
+          <div class="form-group" style="margin-top: 20px;">
+            <label>API Integration URL</label>
+            <div style="display: flex; gap: 8px;">
+              <input type="text" id="api-url-preview" readonly style="font-size: 0.8rem; background: rgba(0,0,0,0.3); font-family: monospace;">
+              <button class="btn btn-secondary" onclick="copyAPIUrl()" style="margin: 0; width: auto; padding: 0 16px;">Copy</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Batch Grid Container (When batch mode generates) -->
+    <div class="card" id="batch-results-card" style="grid-column: 1 / -1; display: none;">
+      <h2>📦 Batch Results</h2>
+      <div class="history-grid" id="batch-results-grid">
+        <!-- Dynamically populated -->
+      </div>
+    </div>
+
+    <!-- Bottom: History Section -->
+    <div class="card history-section">
+      <div class="history-header">
+        <h2>📜 Generation History</h2>
+        <button class="clear-btn" onclick="clearHistoryLog()">Clear History</button>
+      </div>
+
+      <div class="history-grid" id="history-list">
+        <% if (history && history.length > 0) { %>
+          <% history.forEach(item => { %>
+            <div class="history-item" id="history-<%= item.id %>">
+              <div class="history-qr-thumb" onclick="loadHistoryItem('<%= encodeURIComponent(JSON.stringify(item)) %>')">
+                <img src="/api/qrcode?text=<%= encodeURIComponent(item.text) %>&format=<%= item.format %>&ecc=<%= item.ecc %>&width=80&colorDark=<%= encodeURIComponent(item.colorDark) %>&colorLight=<%= encodeURIComponent(item.colorLight) %>" alt="QR Thumb">
+              </div>
+              <div class="history-info">
+                <p class="history-text" title="<%= item.text %>"><%= item.text %></p>
+                <div class="history-meta">
+                  <span><%= item.format.toUpperCase() %></span>
+                  <span>•</span>
+                  <span><%= item.width %>px</span>
+                  <span>•</span>
+                  <span>ECC: <%= item.ecc %></span>
+                </div>
+              </div>
+              <a class="history-download" onclick="downloadDirect('/api/qrcode?text=<%= encodeURIComponent(item.text) %>&format=<%= item.format %>&ecc=<%= item.ecc %>&width=<%= item.width %>&colorDark=<%= encodeURIComponent(item.colorDark) %>&colorLight=<%= encodeURIComponent(item.colorLight) %>&download=true', 'qr_<%= item.id %>.<%= item.format %>')" title="Download">
+                📥
+              </a>
+            </div>
+          <% }) %>
+        <% } else { %>
+          <div class="empty-history" id="empty-history-placeholder">
+            No QR codes generated yet. Use the form above to get started!
+          </div>
+        <% } %>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <p>AeroQR Suite &copy; 2026. Made for high performance and design precision.</p>
+  </footer>
+
+  <div class="toast-container" id="toast-holder"></div>
+
+  <!-- Client-side Interactive Application Logic -->
+  <script>
+    let currentTab = 'single';
+    let uploadedLogoBase64 = '';
+    let currentQRDataUrl = '';
+
+    // Switch Tabs
+    function switchTab(tab) {
+      currentTab = tab;
+      document.getElementById('tab-single').classList.toggle('active', tab === 'single');
+      document.getElementById('tab-batch').classList.toggle('active', tab === 'batch');
+      
+      document.getElementById('input-group-single').style.display = tab === 'single' ? 'block' : 'none';
+      document.getElementById('input-group-batch').style.display = tab === 'batch' ? 'block' : 'none';
+      
+      document.getElementById('text-input').required = tab === 'single';
+      document.getElementById('batch-input').required = tab === 'batch';
+      
+      document.getElementById('submit-btn').querySelector('span').innerText = 
+        tab === 'single' ? 'Generate QR Code' : 'Generate Batch QR Codes';
+
+      // Update API Preview URL live
+      updateAPIUrlPreview();
+    }
+
+    // Handles format changes and limits parameters
+    function handleFormatChange() {
+      updateAPIUrlPreview();
+    }
+
+    // Dropzone Styling helpers
+    const dropZone = document.getElementById('drop-zone');
+    ['dragenter', 'dragover'].forEach(eventName => {
+      dropZone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        dropZone.classList.add('dragover');
+      }, false);
+    });
+    ['dragleave', 'drop'].forEach(eventName => {
+      dropZone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+      }, false);
+    });
+
+    // Handle Logo Upload
+    function handleLogoUpload(e) {
+      const file = e.target.files[0] || e.dataTransfer.files[0];
+      if (!file) return;
+
+      if (!file.type.startsWith('image/')) {
+        showToast('Only image files are supported as logos!', true);
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        uploadedLogoBase64 = evt.target.result;
+        document.getElementById('file-name-label').innerText = `Loaded: ${file.name}`;
+        document.getElementById('file-name-label').style.display = 'block';
+        document.getElementById('logo-settings').style.display = 'grid';
+        showToast('Logo imported successfully.');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Remove Logo
+    function removeLogo() {
+      uploadedLogoBase64 = '';
+      document.getElementById('logo-file').value = '';
+      document.getElementById('file-name-label').style.display = 'none';
+      document.getElementById('logo-settings').style.display = 'none';
+      showToast('Logo removed.');
+    }
+
+    // Single Generator Call
+    async function generateSingleQR(event) {
+      event.preventDefault();
+      
+      if (currentTab === 'batch') {
+        generateBatchQR();
+        return;
+      }
+
+      const text = document.getElementById('text-input').value.trim();
+      if (!text) return;
+
+      toggleLoader(true);
+
+      const format = document.getElementById('format-select').value;
+      const ecc = document.getElementById('ecc-select').value;
+      const width = document.getElementById('width-input').value;
+      const margin = document.getElementById('margin-input').value;
+      const colorDark = document.getElementById('color-dark').value;
+      const colorLight = document.getElementById('color-light').value;
+      const logoWidthPercent = document.getElementById('logo-size').value / 100;
+
+      try {
+        const response = await fetch('/generate', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            text,
+            format,
+            ecc,
+            width,
+            margin,
+            colorDark,
+            colorLight,
+            logoDataUrl: uploadedLogoBase64,
+            logoWidthPercent
+          })
+        });
+
+        const result = await response.json();
+        toggleLoader(false);
+
+        if (result.success) {
+          currentQRDataUrl = result.qr;
+          
+          // Display
+          const previewImg = document.getElementById('qr-preview-img');
+          const placeholderBox = document.getElementById('placeholder-box');
+          
+          previewImg.src = currentQRDataUrl;
+          previewImg.style.display = 'block';
+          placeholderBox.style.display = 'none';
+
+          // Enable Actions
+          document.getElementById('download-actions').style.display = 'block';
+          document.getElementById('dl-btn').disabled = false;
+
+          // Re-render history list dynamically
+          renderHistory(result.history);
+          showToast('QR Code generated successfully.');
+        } else {
+          showToast(result.error || 'Failed to generate QR Code', true);
+        }
+      } catch (err) {
+        toggleLoader(false);
+        showToast('Error sending generation request', true);
+        console.error(err);
+      }
+    }
+
+    // Batch Generator Call
+    async function generateBatchQR() {
+      const rawText = document.getElementById('batch-input').value.trim();
+      if (!rawText) {
+        showToast('Please enter at least one batch text entry.', true);
+        return;
+      }
+
+      const texts = rawText.split('\n').map(t => t.trim()).filter(t => t.length > 0);
+      if (texts.length === 0) return;
+
+      toggleLoader(true);
+
+      const format = document.getElementById('format-select').value;
+      const ecc = document.getElementById('ecc-select').value;
+      const width = document.getElementById('width-input').value;
+      const margin = document.getElementById('margin-input').value;
+      const colorDark = document.getElementById('color-dark').value;
+      const colorLight = document.getElementById('color-light').value;
+
+      try {
+        const response = await fetch('/api/batch', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            texts,
+            format,
+            ecc,
+            width,
+            margin,
+            colorDark,
+            colorLight
+          })
+        });
+
+        const result = await response.json();
+        toggleLoader(false);
+
+        if (result.success) {
+          const resultsGrid = document.getElementById('batch-results-grid');
+          resultsGrid.innerHTML = '';
+          
+          result.results.forEach((item, index) => {
+            const el = document.createElement('div');
+            el.className = 'history-item';
+            el.innerHTML = `
+              <div class="history-qr-thumb">
+                <img src="${item.qr}" alt="Batch QR">
+              </div>
+              <div class="history-info">
+                <p class="history-text" title="${item.text}">${item.text}</p>
+                <span class="badge" style="font-size: 0.65rem; padding: 2px 6px;">Batch #${index + 1}</span>
+              </div>
+              <a class="history-download" onclick="downloadDirect('${item.qr}', 'qr_batch_${index + 1}.${format}')">
+                📥
+              </a>
+            `;
+            resultsGrid.appendChild(el);
+          });
+
+          document.getElementById('batch-results-card').style.display = 'block';
+          renderHistory(result.history);
+          showToast(`Successfully generated ${result.results.length} QR Codes.`);
+        } else {
+          showToast(result.error || 'Failed to process batch request.', true);
+        }
+      } catch (err) {
+        toggleLoader(false);
+        showToast('Error processing batch request.', true);
+        console.error(err);
+      }
+    }
+
+    // Dynamic UI History Rendering
+    function renderHistory(history) {
+      const historyList = document.getElementById('history-list');
+      if (!history || history.length === 0) {
+        historyList.innerHTML = `
+          <div class="empty-history" id="empty-history-placeholder">
+            No QR codes generated yet. Use the form above to get started!
+          </div>
+        `;
+        return;
+      }
+
+      historyList.innerHTML = '';
+      history.forEach(item => {
+        const itemJson = encodeURIComponent(JSON.stringify(item));
+        const element = document.createElement('div');
+        element.className = 'history-item';
+        element.id = `history-${item.id}`;
+        
+        // Format url params
+        const qParams = `text=${encodeURIComponent(item.text)}&format=${item.format}&ecc=${item.ecc}&width=80&colorDark=${encodeURIComponent(item.colorDark)}&colorLight=${encodeURIComponent(item.colorLight)}`;
+        const downloadParams = `text=${encodeURIComponent(item.text)}&format=${item.format}&ecc=${item.ecc}&width=${item.width}&colorDark=${encodeURIComponent(item.colorDark)}&colorLight=${encodeURIComponent(item.colorLight)}&download=true`;
+
+        element.innerHTML = `
+          <div class="history-qr-thumb" onclick="loadHistoryItem('${itemJson}')">
+            <img src="/api/qrcode?${qParams}" alt="QR Thumb">
+          </div>
+          <div class="history-info">
+            <p class="history-text" title="${item.text}">${item.text}</p>
+            <div class="history-meta">
+              <span>${item.format.toUpperCase()}</span>
+              <span>•</span>
+              <span>${item.width}px</span>
+              <span>•</span>
+              <span>ECC: ${item.ecc}</span>
+            </div>
+          </div>
+          <a class="history-download" onclick="downloadDirect('/api/qrcode?${downloadParams}', 'qr_${item.id}.${item.format}')" title="Download">
+            📥
+          </a>
+        `;
+        historyList.appendChild(element);
+      });
+    }
+
+    // Load history item back to configurations
+    function loadHistoryItem(itemJson) {
+      const item = JSON.parse(decodeURIComponent(itemJson));
+      document.getElementById('text-input').value = item.text;
+      document.getElementById('format-select').value = item.format;
+      document.getElementById('ecc-select').value = item.ecc;
+      document.getElementById('width-input').value = item.width;
+      document.getElementById('margin-input').value = item.margin;
+      document.getElementById('color-dark').value = item.colorDark;
+      document.getElementById('color-light').value = item.colorLight;
+
+      if (currentTab !== 'single') {
+        switchTab('single');
+      }
+
+      showToast('Loaded history item configurations.');
+      updateAPIUrlPreview();
+    }
+
+    // Clear history handler
+    async function clearHistoryLog() {
+      if (!confirm('Are you sure you want to clear your generation history?')) return;
+      
+      try {
+        const response = await fetch('/api/history/clear', { method: 'POST' });
+        const result = await response.json();
+        if (result.success) {
+          renderHistory(result.history);
+          showToast('History cleared.');
+        }
+      } catch (err) {
+        showToast('Failed to clear history log.', true);
+      }
+    }
+
+    // Direct image downloder trigger
+    function downloadDirect(url, fileName) {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    // Local trigger for active generated QR preview download
+    async function downloadQRCode() {
+      if (!currentQRDataUrl) return;
+
+      const format = document.getElementById('format-select').value;
+      const filename = `qrcode_${Date.now()}.${format}`;
+
+      // If we have an uploaded logo overlay and format is PNG/JPEG, draw logo inside browser canvas
+      if (uploadedLogoBase64 && (format === 'png' || format === 'jpeg')) {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        const qrImg = new Image();
+        const logoImg = new Image();
+
+        toggleLoader(true);
+
+        // Load QR and logo to render
+        await new Promise((resolve) => {
+          qrImg.onload = resolve;
+          qrImg.src = currentQRDataUrl;
+        });
+
+        await new Promise((resolve) => {
+          logoImg.onload = resolve;
+          logoImg.src = uploadedLogoBase64;
+        });
+
+        toggleLoader(false);
+
+        canvas.width = qrImg.naturalWidth;
+        canvas.height = qrImg.naturalHeight;
+
+        // Draw main QR code
+        ctx.drawImage(qrImg, 0, 0);
+
+        // Draw logo centered
+        const logoSizeVal = document.getElementById('logo-size').value / 100;
+        const logoSize = canvas.width * logoSizeVal;
+        const x = (canvas.width - logoSize) / 2;
+        const y = (canvas.height - logoSize) / 2;
+        
+        // Draw rounded bg card
+        const lightColor = document.getElementById('color-light').value;
+        ctx.fillStyle = lightColor;
+        
+        // Simple rounded rectangle path helper
+        const radius = logoSize * 0.15;
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.lineTo(x + logoSize - radius, y);
+        ctx.quadraticCurveTo(x + logoSize, y, x + logoSize, y + radius);
+        ctx.lineTo(x + logoSize, y + logoSize - radius);
+        ctx.quadraticCurveTo(x + logoSize, y + logoSize, x + logoSize - radius, y + logoSize);
+        ctx.lineTo(x + radius, y + logoSize);
+        ctx.quadraticCurveTo(x, y + logoSize, x, y + logoSize - radius);
+        ctx.lineTo(x, y + radius);
+        ctx.quadraticCurveTo(x, y, x + radius, y);
+        ctx.closePath();
+        ctx.fill();
+
+        // Draw image inside it
+        const padding = logoSize * 0.1;
+        ctx.drawImage(logoImg, x + padding, y + padding, logoSize - padding * 2, logoSize - padding * 2);
+
+        // Trigger download
+        const mime = format === 'jpeg' ? 'image/jpeg' : 'image/png';
+        downloadDirect(canvas.toDataURL(mime), filename);
+      } else {
+        // Plain download
+        downloadDirect(currentQRDataUrl, filename);
+      }
+    }
+
+    // Live Builder REST URL Previewer
+    function updateAPIUrlPreview() {
+      const text = document.getElementById('text-input').value.trim() || 'https://google.com';
+      const format = document.getElementById('format-select').value;
+      const ecc = document.getElementById('ecc-select').value;
+      const width = document.getElementById('width-input').value;
+      const margin = document.getElementById('margin-input').value;
+      
+      // Strip hex '#' for URL query readability
+      const colorDark = document.getElementById('color-dark').value.replace('#', '');
+      const colorLight = document.getElementById('color-light').value.replace('#', '');
+
+      const base = window.location.origin;
+      const url = `${base}/api/qrcode?text=${encodeURIComponent(text)}&format=${format}&ecc=${ecc}&width=${width}&margin=${margin}&colorDark=${colorDark}&colorLight=${colorLight}`;
+      
+      document.getElementById('api-url-preview').value = url;
+    }
+
+    // Copy Action Helper
+    function copyAPIUrl() {
+      const input = document.getElementById('api-url-preview');
+      input.select();
+      document.execCommand('copy');
+      showToast('API URL copied to clipboard!');
+    }
+
+    // Toggle Spinner
+    function toggleLoader(show) {
+      const btn = document.getElementById('submit-btn');
+      const spinner = document.getElementById('btn-spinner');
+      const textSpan = btn.querySelector('span');
+
+      if (show) {
+        btn.disabled = true;
+        spinner.style.display = 'block';
+        textSpan.style.opacity = '0.5';
+      } else {
+        btn.disabled = false;
+        spinner.style.display = 'none';
+        textSpan.style.opacity = '1';
+      }
+    }
+
+    // Toast Utility
+    function showToast(message, isError = false) {
+      const holder = document.getElementById('toast-holder');
+      const toast = document.createElement('div');
+      toast.className = `toast ${isError ? 'error' : ''}`;
+      toast.innerHTML = `
+        <span>${isError ? '⚠️' : '✨'}</span>
+        <span>${message}</span>
+      `;
+      holder.appendChild(toast);
+      
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-10px)';
+        toast.style.transition = 'all 0.3s ease';
+        setTimeout(() => toast.remove(), 300);
+      }, 3500);
+    }
+
+    // Register dynamic events for real-time url updates
+    const inputs = ['text-input', 'width-input', 'margin-input', 'color-dark', 'color-light', 'ecc-select'];
+    inputs.forEach(id => {
+      document.getElementById(id).addEventListener('input', updateAPIUrlPreview);
+    });
+
+    // Initialize API url
+    updateAPIUrlPreview();
+  </script>
+</body>
+</html>
